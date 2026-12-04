@@ -6,6 +6,53 @@ Newest first.
 
 ---
 
+## v6.20.0.15 — 2026-12-04
+
+**The OI column now shows total open interest, and % of board now uses gross gamma. A strike whose calls and puts cancel out no longer looks empty.**
+
+On 12/04 QQQ 665 held 9,468 calls and 9,480 puts. That's about 18,950 contracts, one of the biggest strikes near price. The OI column printed "-12" (calls minus puts) and % of board read about 0%. Both numbers were right, but net figures hide a strike that's big on both sides. Trading Strat tested this on 60 days of Nexus data and 474 days of Quant Data. Total open interest and gross gamma predicted a reaction at the strike about twice as well as the net figures. Neither is a trade signal: no measure got a filled trade above about 38%.
+
+**What changes on the chart:**
+
+* **OI column shows calls + puts**, e.g. `18.9K` at 665. The bubble's color says which side is heavier: green for more calls, red for more puts, gray when they're within 5% of even. Hover the bubble for the exact numbers: "Calls 9,468 · Puts 9,480 · Net -12".
+* **% of board is gross gamma**: call GEX plus put GEX, each counted as a positive number, as a share of the whole board. 665 on 12/04 reads about 13% instead of about 0%. The age tags and the "10%+ of the board always gets a line" rule follow the same share, so a big balanced strike can now earn a line.
+* **An OI column rule** in Options ranks strikes by the total it shows.
+* **Fallbacks:** if Nexus's page doesn't carry the call/put numbers, or the page is more than 5 minutes old, the columns show the old net figures. When the board falls back to net, the log says so.
+
+The indicator changed (Pine .15), so the chart will offer "Update the Nexus indicator?" once. The new script was compile-checked on TradingView before release. Pinned by `test-oi-total-gross-share.mjs`.
+
+### Recent
+
+**v6.19.8.14** — The bridge can no longer delete Nexus Futures, write into the wrong Pine script, or leave the "older version" editor on screen
+
+**v6.19.7.14** — The "Update the Nexus indicator?" card stops appearing when nothing is wrong. Column settings reach the chart again when Chrome is translating TradingView
+
+**v6.19.6.14** — aleksrosme's levels now come off your chart at 16:00 ET. The previous day's set no longer shows before the next brief
+
+**v6.19.5.14** — A stale copy of the bridge can no longer damage your Pine script. This build also goes to the Chrome Web Store, so your PC catches up
+
+[Full version history →](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/CHANGELOG.md)
+
+---
+
+## Assets — what clicking each one actually does
+
+**`0-COPY-THIS-pine-script-for-tradingview.pine`** — the indicator that draws the columns.
+**You normally never need this file** — the extension installs and updates this script for you on your first sync. It's here as the fallback for when that can't run, and as the readable copy of what's on your chart. Clicking **downloads a text file and installs nothing**; to paste it in by hand, the "Open the script" link above is easier.
+
+**`1-FIREFOX-SETUP-…​.xpi`** — the Firefox add-on. Same file as the Install button above; clicking it in Firefox installs it. In Chrome it just downloads something useless.
+
+**`2-CHROME-SETUP-…​.zip`** — the Chrome extension as a file, for anyone who can't use the Web Store.
+Clicking **downloads a zip and installs nothing.** Chrome can't install an extension from a file. Unzip it → `chrome://extensions` → turn on **Developer mode** (top right) → **Load unpacked** → select the unzipped **`nexus-tradingview-bridge` folder** (the one with `manifest.json` directly inside — Chrome loads the folder, not the zip). Installed this way it will **not** auto-update.
+
+**`3.0-GUIDE-chrome.txt` · `3.1-GUIDE-firefox.txt` · `3.2-GUIDE-pine.md`** — reading, not installing. The long-form walkthroughs if the steps above aren't enough. Readable in your browser: [Chrome](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/GUIDE-chrome-install.txt) · [Firefox](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/GUIDE-firefox-install.txt) · [Pine](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/GUIDE-pine-indicator-setup.md)
+
+*Ignore "Source code (zip/tar.gz)" — GitHub generates those automatically and they aren't the extension.*
+
+---
+
+> **On version currency:** Firefox and the zip above are always this build. **Chrome's Web Store copy can be up to ~24 hours behind** — Google reviews every submission and locks the listing while one is pending, so Store releases land in batches. If you need today's code on Chrome right now, use the `2-CHROME-SETUP` zip and the manual steps above instead of the Store link.
+
 ## v6.19.8.14 — 2026-11-19
 
 **The bridge can no longer delete Nexus Futures, write into the wrong Pine script, or leave the "older version" editor on screen.**
