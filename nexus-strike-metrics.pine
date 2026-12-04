@@ -1,6 +1,6 @@
 //@version=5
 // =============================================================================
-// Nexus Strike Metrics for Nexus → TradingView Bridge 6.19.8.14
+// Nexus Strike Metrics for Nexus → TradingView Bridge 6.20.0.15
 // -----------------------------------------------------------------------------
 // Companion to the "Nexus Futures V3" indicator. That one draws Nexus's own
 // curated walls from the encoded export string; it can't take anything else.
@@ -16,7 +16,8 @@
 //   type   optional   R = resistance   S = support   default R (kept for the feed)
 //   score  optional   bubble 1 — the NUMBER is tinted with Nexus's own score color
 //                      (field 7, blue->orange->red); low scores fade smoothly, no cliff.
-//   oi     optional   OI Neto, bubble 2 — text green if +, red if -
+//   oi     optional   open interest, bubble 2. TOTAL (calls + puts) when field 17 "calls/puts"
+//                     is present, coloured by the heavier side; otherwise OI Neto, by its sign
 //   gex    optional   GEX,     bubble 3 — text green if +, red if -
 //   line   optional   "1" = draw the dotted line, "0" = bubbles only (default 1).
 //                      Bridge sets 1 only on significant strikes the export omits.
@@ -46,15 +47,18 @@ showLabels = input.bool(true,  "Show labels",  group = "Style")
 // Per-column switches. Hiding a column also REMOVES ITS SLOT — the remaining
 // columns shift left to close the gap, rather than leaving a hole where it was.
 showScore  = input.bool(true, "Column: Score", group = "Columns")
-showOi     = input.bool(true, "Column: OI",    group = "Columns")
+showOi     = input.bool(true, "Column: OI",    group = "Columns",
+     tooltip = "Total open interest at this strike, calls + puts. Green = more calls, red = more puts, " +
+     "gray = within 5% of even. Hover a bubble for the exact calls, puts and net. Last night's print: " +
+     "context, not a signal.")
 showGex    = input.bool(true, "Column: GEX",   group = "Columns")
 // Added 2026-09-23. Default OFF: an existing chart looks exactly as it did until ticked.
 showDex    = input.bool(false, "Column: DEX", group = "Columns",
      tooltip = "Net dealer delta at this strike. GEX says how hard dealers defend the level; " +
      "DEX says which way they are already leaning into it.")
 showShare  = input.bool(false, "Column: % of board", group = "Columns",
-     tooltip = "This strike's |GEX| as a share of the whole board. The best single predictor of " +
-     "whether a level holds: under 3% of the board held 31% of the time, 25%+ held 80%.")
+     tooltip = "This strike's GROSS gamma (|call GEX| + |put GEX|) as a share of the whole board, so a " +
+     "strike whose calls and puts cancel still shows its size. Context, not a signal.")
 showVol    = input.bool(false, "Column: Net vol (today)", group = "Columns",
      tooltip = "Net volume traded at this strike TODAY. Open interest is last night's print, so a " +
      "strike that only came alive today is invisible in OI — this is the column that shows it.")
@@ -397,6 +401,7 @@ F_VOLHEAT = 13
 F_DEX     = 14
 F_DEXHEAT = 15
 F_AGEMIN  = 16
+F_OISPLIT = 17   // "calls/puts" open interest, exact; the OI field is then their TOTAL
 
 // A field as text — "" when the feed is older than the field.
 fTxt(f, i) =>
@@ -449,13 +454,14 @@ var box[]   bxs = array.new_box()
 
 // Draw one bubble (own text + background color) and remember it for cleanup.
 // Empty text draws nothing, so a missing column just leaves a gap.
-drawBubble(int off, float price, string txt, color txtCol, color bgCol, string szName) =>
+drawBubble(int off, float price, string txt, color txtCol, color bgCol, string szName, string tip = "") =>
     if str.length(txt) > 0
         lb = label.new(bar_index + off, price, txt,
              style     = labelStyleOf(labelPosI),
              color     = bgCol,
              textcolor = txtCol,
              size      = sizeOf(szName),
+             tooltip   = tip,
              text_font_family = heavyFont ? font.family_monospace : font.family_default)
         array.push(lbs, lb)
 
@@ -532,6 +538,21 @@ if barstate.islast and (src != lastSrc or bar_index != lastBar or gravData != la
                         gex    = fTxt(f, F_GEX)
                         dexTxt = fTxt(f, F_DEX)
                         volTxt = fTxt(f, F_VOL)
+                        // TOTAL OPEN INTEREST (12/04). With the split present, `oi` is calls +
+                        // puts. The bubble's colour says which side is heavier (green calls,
+                        // red puts, gray when they are within 5% of each other, like 665 on
+                        // 12/04: 9,468 vs 9,480), and hovering it shows the exact legs. An
+                        // older feed has no split, so `oi` is still the signed net and is
+                        // coloured by its own sign as before.
+                        oiSplitTxt = fTxt(f, F_OISPLIT)
+                        oiParts = str.split(oiSplitTxt, "/")
+                        oiCall = array.size(oiParts) == 2 ? str.tonumber(array.get(oiParts, 0)) : na
+                        oiPut  = array.size(oiParts) == 2 ? str.tonumber(array.get(oiParts, 1)) : na
+                        hasSplit = not na(oiCall) and not na(oiPut)
+                        oiNet  = hasSplit ? oiCall - oiPut : na
+                        oiBal  = hasSplit and (oiCall + oiPut) > 0 and math.abs(oiNet) < 0.05 * (oiCall + oiPut)
+                        oiSign = hasSplit ? (oiNet < 0 ? "-" : "+") : oi
+                        oiTip  = hasSplit ? "Calls " + str.tostring(oiCall, "#,###") + "  ·  Puts " + str.tostring(oiPut, "#,###") + "  ·  Net " + (oiNet > 0 ? "+" : "") + str.tostring(oiNet, "#,##0") : ""
                         // F_LINE gates the dotted line: "0" = bubbles only, anything else
                         // (including absent, for hand-typed entries) = draw it. "2" means
                         // the extension found the card and the export disagreeing about
@@ -594,6 +615,7 @@ if barstate.islast and (src != lastSrc or bar_index != lastBar or gravData != la
                         txts = array.new_string(NCOL, "")
                         bgs  = array.new_color(NCOL, color.new(color.black, 100))
                         drks = array.new_bool(NCOL, false)
+                        tips = array.new_string(NCOL, "")
 
                         // A scoreless level normally falls back to printing its own price,
                         // which is useful for a hand-typed line. It is NOISE on a flip line:
@@ -606,8 +628,9 @@ if barstate.islast and (src != lastSrc or bar_index != lastBar or gravData != la
                         array.set(drks, C_SCORE, not na(scoreNum) and scoreNum >= 62)
 
                         array.set(txts, C_OI, oi)
-                        array.set(bgs,  C_OI, color.new(signGrad(oi, oHeat), opacityOf(oHeat)))
+                        array.set(bgs,  C_OI, color.new(oiBal ? colGray : signGrad(oiSign, oHeat), opacityOf(oHeat)))
                         array.set(drks, C_OI, oHeat >= 0.62)
+                        array.set(tips, C_OI, oiTip)
 
                         array.set(txts, C_GEX, gex)
                         array.set(bgs,  C_GEX, color.new(signGrad(gex, gHeat), opacityOf(gHeat)))
@@ -666,7 +689,7 @@ if barstate.islast and (src != lastSrc or bar_index != lastBar or gravData != la
                                 ci = array.get(ord, oi2)
                                 if colShow(ci)
                                     off = labelOff + math.round(slot * bubbleGap) + math.round(bubbleGap * colNudge(ci)) + colBump(ci)
-                                    drawBubble(off, price, array.get(txts, ci), txtOn(array.get(drks, ci)), array.get(bgs, ci), effSz)
+                                    drawBubble(off, price, array.get(txts, ci), txtOn(array.get(drks, ci)), array.get(bgs, ci), effSz, array.get(tips, ci))
                                     slot += colAdv(ci)
 
     // ---- the header row, from the SAME table and the SAME order ---------------
