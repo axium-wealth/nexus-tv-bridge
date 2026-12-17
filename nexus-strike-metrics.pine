@@ -1,6 +1,6 @@
 //@version=5
 // =============================================================================
-// Nexus Strike Metrics for Nexus → TradingView Bridge 6.20.0.15
+// Nexus Strike Metrics for Nexus → TradingView Bridge 6.21.0.16
 // -----------------------------------------------------------------------------
 // Companion to the "Nexus Futures V3" indicator. That one draws Nexus's own
 // curated walls from the encoded export string; it can't take anything else.
@@ -89,6 +89,9 @@ gravData   = input.string("", "Gravity data", group = "Gravity", display = displ
 // they are a person's call for the day, not Nexus data, and must never read as either.
 showAR     = input.bool(true, "Show AR levels", group = "AR levels (aleksrosme)")
 arCol      = input.color(#FF4FA3, "AR color", group = "AR levels (aleksrosme)")
+arPivOnly  = input.bool(true, "Only the AR pivot (light dotted line)", group = "AR levels (aleksrosme)",
+     tooltip = "On: draws just aleksrosme's pivot as a thin, light dotted line and alerts only on it. " +
+     "Off: every AR level as before (solid lines, shaded bands, filled labels).")
 arData     = input.string("", "AR data", group = "AR levels (aleksrosme)", display = display.none,
      tooltip = "Filled by the extension: YYYY-MM-DD|price:label,lo-hi:label,... — hidden on any other " +
      "day, so yesterday's calls never sit on today's chart. Leave it alone unless testing by hand.")
@@ -445,6 +448,9 @@ arHi(string item) =>
 arLab(string item) =>
     f = str.split(item, ":")
     array.size(f) > 1 ? array.get(f, 1) : ""  // the extension trims it; str.trim is not in every v5 build
+// With "Only the AR pivot" on, every item except the pivot is skipped (drawing and alerts).
+arKeep(string item) =>
+    not arPivOnly or str.contains(str.lower(arLab(item)), "pivot")
 
 // Drawings persist across bars, so keep handles and clear them before redrawing —
 // otherwise every new bar stacks another copy until the object cap is hit.
@@ -717,7 +723,20 @@ if barstate.islast and (src != lastSrc or bar_index != lastBar or gravData != la
                 lo  = arLo(it)
                 hi  = arHi(it)
                 lab = arLab(it)
-                if not na(lo) and not na(hi)
+                if not na(lo) and not na(hi) and arKeep(it) and arPivOnly
+                    // pivot only: thin, light, dotted, with a quiet text label (no filled tag)
+                    pv = (lo + hi) / 2
+                    aLn = line.new(bar_index - 1, pv, bar_index, pv,
+                         extend = extend.both, color = color.new(arCol, 45), width = 1, style = line.style_dotted)
+                    array.push(lns, aLn)
+                    aLb = label.new(bar_index + gravLabOff, pv, "AR pivot " + str.tostring(pv, format.mintick),
+                         style     = label.style_label_left,
+                         color     = color.new(arCol, 100),
+                         textcolor = color.new(arCol, 25),
+                         size      = sizeOf("Tiny"),
+                         text_font_family = heavyFont ? font.family_monospace : font.family_default)
+                    array.push(lbs, aLb)
+                else if not na(lo) and not na(hi) and not arPivOnly
                     isBand = hi != lo
                     pTxt = isBand ? str.tostring(lo, format.mintick) + "–" + str.tostring(hi, format.mintick) : str.tostring(lo, format.mintick)
                     if isBand
@@ -834,7 +853,7 @@ if barstate.isrealtime and showAR
             it = array.get(items, k)
             lo = arLo(it)
             hi = arHi(it)
-            if not na(lo) and not na(hi)
+            if not na(lo) and not na(hi) and arKeep(it)
                 a = math.min(lo, hi)
                 b = math.max(lo, hi)
                 hitLo = (arPrev < a and close >= a) or (arPrev > a and close <= a)
