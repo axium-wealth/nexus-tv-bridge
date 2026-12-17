@@ -6,6 +6,46 @@ Newest first.
 
 ---
 
+## v6.21.1.16 — 2026-12-17
+
+**The "Outdated Pine script" pop-up no longer appears.**
+
+Aidan asked on 12/17: "stop giving me the outdated script message." When the indicator on a chart is older than the one the extension ships, the bridge now just logs it. It no longer pops up a prompt, and nothing else changes. To bring the prompt back, set `SHOW_OUTDATED_PROMPT` to true in `pine-installer.js`.
+
+No indicator change (Pine stays .16).
+
+### Recent
+
+**v6.21.0.16** — AR levels: only aleksrosme's pivot shows now, as a light dotted pink line
+
+**v6.20.0.15** — The OI column now shows total open interest, and % of board now uses gross gamma. A strike whose calls and puts cancel out no longer looks empty
+
+**v6.19.8.14** — The bridge can no longer delete Nexus Futures, write into the wrong Pine script, or leave the "older version" editor on screen
+
+**v6.19.7.14** — The "Update the Nexus indicator?" card stops appearing when nothing is wrong. Column settings reach the chart again when Chrome is translating TradingView
+
+[Full version history →](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/CHANGELOG.md)
+
+---
+
+## Assets — what clicking each one actually does
+
+**`0-COPY-THIS-pine-script-for-tradingview.pine`** — the indicator that draws the columns.
+**You normally never need this file** — the extension installs and updates this script for you on your first sync. It's here as the fallback for when that can't run, and as the readable copy of what's on your chart. Clicking **downloads a text file and installs nothing**; to paste it in by hand, the "Open the script" link above is easier.
+
+**`1-FIREFOX-SETUP-…​.xpi`** — the Firefox add-on. Same file as the Install button above; clicking it in Firefox installs it. In Chrome it just downloads something useless.
+
+**`2-CHROME-SETUP-…​.zip`** — the Chrome extension as a file, for anyone who can't use the Web Store.
+Clicking **downloads a zip and installs nothing.** Chrome can't install an extension from a file. Unzip it → `chrome://extensions` → turn on **Developer mode** (top right) → **Load unpacked** → select the unzipped **`nexus-tradingview-bridge` folder** (the one with `manifest.json` directly inside — Chrome loads the folder, not the zip). Installed this way it will **not** auto-update.
+
+**`3.0-GUIDE-chrome.txt` · `3.1-GUIDE-firefox.txt` · `3.2-GUIDE-pine.md`** — reading, not installing. The long-form walkthroughs if the steps above aren't enough. Readable in your browser: [Chrome](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/GUIDE-chrome-install.txt) · [Firefox](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/GUIDE-firefox-install.txt) · [Pine](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/GUIDE-pine-indicator-setup.md)
+
+*Ignore "Source code (zip/tar.gz)" — GitHub generates those automatically and they aren't the extension.*
+
+---
+
+> **On version currency:** Firefox and the zip above are always this build. **Chrome's Web Store copy can be up to ~24 hours behind** — Google reviews every submission and locks the listing while one is pending, so Store releases land in batches. If you need today's code on Chrome right now, use the `2-CHROME-SETUP` zip and the manual steps above instead of the Store link.
+
 ## v6.21.0.16 — 2026-12-17
 
 **AR levels: only aleksrosme's pivot shows now, as a light dotted pink line.**
