@@ -6,6 +6,46 @@ Newest first.
 
 ---
 
+## v7.0.3.17 — 2026-12-28
+
+# 7.0.3.17 — GEXBot columns: GEX, Volume, % of board
+
+- **No score column.** GEXBot doesn't publish a score, so the made-up size rank is gone. The chart shows three columns, in this order: **GEX** (GEXBot's OI GEX), **Volume** (GEXBot's volume GEX) and **% of board** (this strike's share of the whole board's GEX).
+- **GEX colors no longer faded.** Box color compares each value with today's biggest. Today's "biggest" had been recorded by 7.0.0, which wrote every number with an extra "M", so every real value looked a million times smaller and washed out. GEXBot syncs now keep their own scale.
+- Dotted strike lines now mark strikes holding 10%+ of the board's GEX (adjustable in Options), skipping the zero gamma and wall strikes, which get their own lines.
+
+### Recent
+
+**v7.0.2.17** — v7.0.1.17
+
+**v7.0.1.17** — No more gaps
+
+**v7.0.0.17** — The bridge now runs on GEXBot. Nexus is no longer read at all
+
+**v6.21.2.16** — Syncs no longer hijack the Nexus page you're reading, and the button stops calling slow syncs "failed"
+
+[Full version history →](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/CHANGELOG.md)
+
+---
+
+## Assets — what clicking each one actually does
+
+**`0-COPY-THIS-pine-script-for-tradingview.pine`** — the indicator that draws the columns.
+**You normally never need this file** — the extension installs and updates this script for you on your first sync. It's here as the fallback for when that can't run, and as the readable copy of what's on your chart. Clicking **downloads a text file and installs nothing**; to paste it in by hand, the "Open the script" link above is easier.
+
+**`1-FIREFOX-SETUP-…​.xpi`** — the Firefox add-on. Same file as the Install button above; clicking it in Firefox installs it. In Chrome it just downloads something useless.
+
+**`2-CHROME-SETUP-…​.zip`** — the Chrome extension as a file, for anyone who can't use the Web Store.
+Clicking **downloads a zip and installs nothing.** Chrome can't install an extension from a file. Unzip it → `chrome://extensions` → turn on **Developer mode** (top right) → **Load unpacked** → select the unzipped **`nexus-tradingview-bridge` folder** (the one with `manifest.json` directly inside — Chrome loads the folder, not the zip). Installed this way it will **not** auto-update.
+
+**`3.0-GUIDE-chrome.txt` · `3.1-GUIDE-firefox.txt` · `3.2-GUIDE-pine.md`** — reading, not installing. The long-form walkthroughs if the steps above aren't enough. Readable in your browser: [Chrome](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/GUIDE-chrome-install.txt) · [Firefox](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/GUIDE-firefox-install.txt) · [Pine](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/GUIDE-pine-indicator-setup.md)
+
+*Ignore "Source code (zip/tar.gz)" — GitHub generates those automatically and they aren't the extension.*
+
+---
+
+> **On version currency:** Firefox and the zip above are always this build. **Chrome's Web Store copy can be up to ~24 hours behind** — Google reviews every submission and locks the listing while one is pending, so Store releases land in batches. If you need today's code on Chrome right now, use the `2-CHROME-SETUP` zip and the manual steps above instead of the Store link.
+
 ## v7.0.2.17 — 2026-12-28
 
 # 7.0.2.17 — script update lands when the chart is in the background
