@@ -6,6 +6,54 @@ Newest first.
 
 ---
 
+## v7.0.0.17 — 2026-12-28
+
+**The bridge now runs on GEXBot. Nexus is no longer read at all.**
+
+Aidan, 12/28: "we're not going to have access to Nexus anymore. I'm going to need to rewire this to work from GexBot."
+
+- **One sync = one GEXBot API call.** The sync button reads the chart's symbol and asks GEXBot's API for that board. It opens no Nexus tab and makes no call to Nexus. QQQ, SPY, SPX, NDX and the other GEXBot tickers work. NQ and ES charts (any contract, micro or full) get GEXBot's NQ_NDX / ES_SPX feeds, already in futures prices.
+- **Zero gamma and the walls are drawn by Strike Metrics itself.** A new "Key levels" input draws zero gamma (yellow, dashed), the call wall (green) and the put wall (red), by open interest. It also draws the volume walls, thin and dashed, wherever they differ. This replaces what Nexus Futures used to draw. Nexus Futures can come off the chart: its last levels date from before access ended.
+- **The columns are Score, GEX and Vol.** GEX is GEXBot's open-interest gamma at each strike. Vol is the same figure built from today's volume. Score is the strike's size against the biggest strike within ±3% of price, 0 to 100; it is a size rank, not Nexus's score. GEXBot gives no contract counts, so the OI column is switched off.
+- **New Options section: GEXBot.** Holds your API key (stored on this computer only and never synced), a Test button, and settings for which expiries (0DTE by default, next expiry, or all), the strike range, and the score cutoffs for lines and bubbles.
+- **Off in this build:** gravity, reach, tension and positioning are Nexus's own readings and have no GEXBot equivalent, so the blue gravity line is cleared. The automatic "levels moved" watcher is off too; for now, click sync to refresh.
+
+Setup, once per computer: Options → paste the GEXBot key → Save key → Test → **Update the script** (in "The indicator") → click sync on the chart.
+
+Indicator change: Pine goes to .17 (new "Key levels" input and drawing).
+
+### Recent
+
+**v6.21.2.16** — Syncs no longer hijack the Nexus page you're reading, and the button stops calling slow syncs "failed"
+
+**v6.21.1.16** — The "Outdated Pine script" pop-up no longer appears
+
+**v6.21.0.16** — AR levels: only aleksrosme's pivot shows now, as a light dotted pink line
+
+**v6.20.0.15** — The OI column now shows total open interest, and % of board now uses gross gamma. A strike whose calls and puts cancel out no longer looks empty
+
+[Full version history →](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/CHANGELOG.md)
+
+---
+
+## Assets — what clicking each one actually does
+
+**`0-COPY-THIS-pine-script-for-tradingview.pine`** — the indicator that draws the columns.
+**You normally never need this file** — the extension installs and updates this script for you on your first sync. It's here as the fallback for when that can't run, and as the readable copy of what's on your chart. Clicking **downloads a text file and installs nothing**; to paste it in by hand, the "Open the script" link above is easier.
+
+**`1-FIREFOX-SETUP-…​.xpi`** — the Firefox add-on. Same file as the Install button above; clicking it in Firefox installs it. In Chrome it just downloads something useless.
+
+**`2-CHROME-SETUP-…​.zip`** — the Chrome extension as a file, for anyone who can't use the Web Store.
+Clicking **downloads a zip and installs nothing.** Chrome can't install an extension from a file. Unzip it → `chrome://extensions` → turn on **Developer mode** (top right) → **Load unpacked** → select the unzipped **`nexus-tradingview-bridge` folder** (the one with `manifest.json` directly inside — Chrome loads the folder, not the zip). Installed this way it will **not** auto-update.
+
+**`3.0-GUIDE-chrome.txt` · `3.1-GUIDE-firefox.txt` · `3.2-GUIDE-pine.md`** — reading, not installing. The long-form walkthroughs if the steps above aren't enough. Readable in your browser: [Chrome](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/GUIDE-chrome-install.txt) · [Firefox](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/GUIDE-firefox-install.txt) · [Pine](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/GUIDE-pine-indicator-setup.md)
+
+*Ignore "Source code (zip/tar.gz)" — GitHub generates those automatically and they aren't the extension.*
+
+---
+
+> **On version currency:** Firefox and the zip above are always this build. **Chrome's Web Store copy can be up to ~24 hours behind** — Google reviews every submission and locks the listing while one is pending, so Store releases land in batches. If you need today's code on Chrome right now, use the `2-CHROME-SETUP` zip and the manual steps above instead of the Store link.
+
 ## v6.21.2.16 — 2026-12-18
 
 **Syncs no longer hijack the Nexus page you're reading, and the button stops calling slow syncs "failed".**
