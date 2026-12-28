@@ -1,6 +1,6 @@
 //@version=5
 // =============================================================================
-// Nexus Strike Metrics for Nexus → TradingView Bridge 6.21.1.16
+// Nexus Strike Metrics for Nexus → TradingView Bridge 7.0.0.17
 // -----------------------------------------------------------------------------
 // Companion to the "Nexus Futures V3" indicator. That one draws Nexus's own
 // curated walls from the encoded export string; it can't take anything else.
@@ -95,6 +95,21 @@ arPivOnly  = input.bool(true, "Only the AR pivot (light dotted line)", group = "
 arData     = input.string("", "AR data", group = "AR levels (aleksrosme)", display = display.none,
      tooltip = "Filled by the extension: YYYY-MM-DD|price:label,lo-hi:label,... — hidden on any other " +
      "day, so yesterday's calls never sit on today's chart. Leave it alone unless testing by hand.")
+// ---- GEXBot key levels (2026-12-28) -------------------------------------------
+// Zero gamma and the call / put walls, written by the extension from GEXBot. These
+// replace the walls the Nexus Futures indicator used to draw. Format:
+//   TICKER|view|HH:MM ET|ZG:675.95,CW:683,PW:670,CWV:678,PWV:674.02
+// CW/PW = biggest positive / negative GEX by open interest; CWV/PWV = the same by today's
+// volume. Volume walls are drawn thinner and dashed, and only when they differ.
+showKeys   = input.bool(true, "Show zero gamma + walls", group = "GEXBot levels")
+showVolW   = input.bool(true, "Also show the volume walls", group = "GEXBot levels",
+     tooltip = "CW/PW by today's volume, thin and dashed, drawn only where they differ from the OI walls.")
+zgCol      = input.color(#F5C542, "Zero gamma color", group = "GEXBot levels")
+cwCol      = input.color(#26A69A, "Call wall color", group = "GEXBot levels")
+pwCol      = input.color(#EF5350, "Put wall color", group = "GEXBot levels")
+keyWidth   = input.int(2, "Wall line width", minval = 1, maxval = 6, group = "GEXBot levels", display = display.none)
+keyData    = input.string("", "Key levels", group = "GEXBot levels", display = display.none,
+     tooltip = "Filled by the extension from GEXBot. Leave it alone unless testing by hand.")
 showAge    = input.bool(false, "Column: Age", group = "Columns",
      tooltip = "How long this strike has been big (>=10% of the board). N = new (<30 min), " +
      "S = settling, E = established (2h+). Big for 2h+ won 48% of the time in the bounce study; " +
@@ -494,16 +509,18 @@ var int    lastBar   = na
 // Without it, a gravity level that moved between bars would not appear until the next bar
 // closed — up to five minutes of the chart showing a level Nexus had already replaced.
 var string lastGrav  = na
+var string lastKeys  = na
 // Same argument for the order: reordering the columns must repaint immediately, not at
 // the next bar close.
 var string lastOrder = na
 var string lastAR    = na
 
-if barstate.islast and (src != lastSrc or bar_index != lastBar or gravData != lastGrav or colOrder != lastOrder or arData != lastAR)
+if barstate.islast and (src != lastSrc or bar_index != lastBar or gravData != lastGrav or keyData != lastKeys or colOrder != lastOrder or arData != lastAR)
     lastAR    := arData
     lastSrc   := src
     lastBar   := bar_index
     lastGrav  := gravData
+    lastKeys  := keyData
     lastOrder := colOrder
     // NOTE: guard the loops. In Pine `for i = 0 to -1` counts DOWN and executes,
     // so an unguarded loop over an empty array is a real bug, not a no-op.
@@ -755,6 +772,49 @@ if barstate.islast and (src != lastSrc or bar_index != lastBar or gravData != la
                          size      = sizeOf("Small"),
                          text_font_family = heavyFont ? font.family_monospace : font.family_default)
                     array.push(lbs, aLb)
+
+    // ---- GEXBot key levels -----------------------------------------------------
+    if showKeys and enabled and str.length(keyData) > 0
+        kParts = str.split(keyData, "|")
+        kBody  = array.size(kParts) > 0 ? array.get(kParts, array.size(kParts) - 1) : ""
+        kStamp = array.size(kParts) >= 3 ? array.get(kParts, 1) + " " + array.get(kParts, 2) : ""
+        kItems = str.split(str.replace_all(kBody, " ", ""), ",")
+        float cwOi = na
+        float pwOi = na
+        if array.size(kItems) > 0
+            for i = 0 to array.size(kItems) - 1
+                kf = str.split(array.get(kItems, i), ":")
+                if array.size(kf) >= 2
+                    kk = array.get(kf, 0)
+                    kv = str.tonumber(array.get(kf, 1))
+                    if kk == "CW"
+                        cwOi := kv
+                    if kk == "PW"
+                        pwOi := kv
+            for i = 0 to array.size(kItems) - 1
+                kf = str.split(array.get(kItems, i), ":")
+                if array.size(kf) >= 2
+                    kk = array.get(kf, 0)
+                    kv = str.tonumber(array.get(kf, 1))
+                    isVol = kk == "CWV" or kk == "PWV"
+                    dupe  = (kk == "CWV" and not na(cwOi) and math.abs(kv - cwOi) < syminfo.mintick * 2) or
+                         (kk == "PWV" and not na(pwOi) and math.abs(kv - pwOi) < syminfo.mintick * 2)
+                    known = kk == "ZG" or kk == "CW" or kk == "PW" or isVol
+                    if not na(kv) and known and not dupe and (not isVol or showVolW)
+                        kc   = kk == "ZG" ? zgCol : (kk == "CW" or kk == "CWV") ? cwCol : pwCol
+                        kNm  = kk == "ZG" ? "ZERO Γ" : kk == "CW" ? "CALL WALL" : kk == "PW" ? "PUT WALL" : kk == "CWV" ? "call wall (vol)" : "put wall (vol)"
+                        kLn  = line.new(bar_index - 1, kv, bar_index, kv, extend = extend.both,
+                             color = isVol ? color.new(kc, 35) : kc,
+                             width = isVol ? 1 : keyWidth,
+                             style = isVol ? line.style_dashed : (kk == "ZG" ? line.style_dashed : line.style_solid))
+                        array.push(lns, kLn)
+                        kLb  = label.new(bar_index + gravLabOff, kv, kNm + " " + str.tostring(kv, format.mintick) + (kk == "ZG" and str.length(kStamp) > 0 ? " · " + kStamp : ""),
+                             style     = label.style_label_left,
+                             color     = isVol ? color.new(kc, 55) : kc,
+                             textcolor = kk == "ZG" ? color.black : color.white,
+                             size      = sizeOf(isVol ? "Tiny" : "Small"),
+                             text_font_family = heavyFont ? font.family_monospace : font.family_default)
+                        array.push(lbs, kLb)
 
     // ---- the gravity level ----------------------------------------------------
     //
