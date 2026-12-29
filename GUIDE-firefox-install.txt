@@ -1,6 +1,6 @@
 Nexus → TradingView Bridge — FIREFOX
 ====================================
-Version 7.0.4.17 — signed by Mozilla, installs permanently, updates itself.
+Version 7.1.0.18 — signed by Mozilla, installs permanently, updates itself.
 
 
 INSTALL — two clicks
