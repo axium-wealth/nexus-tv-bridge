@@ -1,6 +1,6 @@
 //@version=5
 // =============================================================================
-// Nexus Strike Metrics for Nexus → TradingView Bridge 7.0.4.17
+// Nexus Strike Metrics for Nexus → TradingView Bridge 7.1.0.18
 // -----------------------------------------------------------------------------
 // Companion to the "Nexus Futures V3" indicator. That one draws Nexus's own
 // curated walls from the encoded export string; it can't take anything else.
@@ -108,6 +108,9 @@ zgCol      = input.color(#F5C542, "Zero gamma color", group = "GEXBot levels")
 cwCol      = input.color(#26A69A, "Call wall color", group = "GEXBot levels")
 pwCol      = input.color(#EF5350, "Put wall color", group = "GEXBot levels")
 keyWidth   = input.int(2, "Wall line width", minval = 1, maxval = 6, group = "GEXBot levels", display = display.none)
+haloPct    = input.float(0.05, "Wall halo (± % of price)", minval = 0.0, maxval = 1.0, step = 0.01, group = "GEXBot levels", display = display.none,
+     tooltip = "Shaded band around the call and put walls: 0.05% is about ±0.34 on QQQ 680 and ±14 on NQ 28,000. 0 = no band.")
+haloT      = input.int(82, "Wall halo transparency (%)", minval = 40, maxval = 98, group = "GEXBot levels", display = display.none)
 keyData    = input.string("", "Key levels", group = "GEXBot levels", display = display.none,
      tooltip = "Filled by the extension from GEXBot. Leave it alone unless testing by hand.")
 showAge    = input.bool(false, "Column: Age", group = "Columns",
@@ -808,6 +811,13 @@ if barstate.islast and (src != lastSrc or bar_index != lastBar or gravData != la
                              width = isVol ? 1 : keyWidth,
                              style = isVol ? line.style_dashed : (kk == "ZG" ? line.style_dashed : line.style_solid))
                         array.push(lns, kLn)
+                        // The halo: a shaded band around the OI walls (and a fainter one
+                        // around the volume walls), so price "at the wall" reads at a glance.
+                        if haloPct > 0 and kk != "ZG"
+                            kh = kv * haloPct / 100.0 * (isVol ? 0.6 : 1.0)
+                            kBx = box.new(bar_index - 1, kv + kh, bar_index, kv - kh, extend = extend.both,
+                                 bgcolor = color.new(kc, isVol ? math.min(98, haloT + 8) : haloT), border_color = color.new(kc, 100))
+                            array.push(bxs, kBx)
                         kLb  = label.new(bar_index + gravLabOff, kv, kNm + " " + str.tostring(kv, format.mintick) + (kk == "ZG" and str.length(kStamp) > 0 ? " · " + kStamp : ""),
                              style     = label.style_label_left,
                              color     = isVol ? color.new(kc, 55) : kc,
