@@ -1,6 +1,6 @@
 //@version=5
 // =============================================================================
-// Nexus Strike Metrics for Nexus → TradingView Bridge 7.4.1.20
+// Nexus Strike Metrics for Nexus → TradingView Bridge 7.4.2.21
 // -----------------------------------------------------------------------------
 // Companion to the "Nexus Futures V3" indicator. That one draws Nexus's own
 // curated walls from the encoded export string; it can't take anything else.
@@ -947,7 +947,11 @@ if barstate.islast and (src != lastSrc or bar_index != lastBar or gravData != la
             k  = array.get(qIdx, j)
             pk = array.get(qP, k)
             m  = array.size(mP)
-            if m > 0 and math.abs(pk - array.get(mP, m - 1)) < syminfo.mintick * 2
+            // Pine does NOT short-circuit `and`: guard the read on its own line (7.4.0 died here).
+            sameP = false
+            if m > 0
+                sameP := math.abs(pk - array.get(mP, math.max(0, m - 1))) < syminfo.mintick * 2
+            if sameP
                 bigger = szRank(array.get(qS, k)) > szRank(array.get(mS, m - 1))
                 array.set(mN, m - 1, bigger ? array.get(qN, k) + " · " + array.get(mN, m - 1) : array.get(mN, m - 1) + " · " + array.get(qN, k))
                 array.set(mX, m - 1, array.get(mX, m - 1) + array.get(qX, k))
