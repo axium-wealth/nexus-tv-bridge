@@ -1,6 +1,6 @@
 Nexus → TradingView Bridge — Install (Chrome: Windows, macOS or Linux)
 ================================================================
-Version 7.3.0.19
+Version 7.4.0.20
 
 WHAT IT DOES
 ------------
