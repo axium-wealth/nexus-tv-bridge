@@ -1,6 +1,6 @@
 //@version=5
 // =============================================================================
-// Nexus Strike Metrics for Nexus → TradingView Bridge 7.3.0.19
+// Nexus Strike Metrics for Nexus → TradingView Bridge 7.4.0.20
 // -----------------------------------------------------------------------------
 // Companion to the "Nexus Futures V3" indicator. That one draws Nexus's own
 // curated walls from the encoded export string; it can't take anything else.
@@ -76,6 +76,9 @@ gravCol    = input.color(#00A3FF, "Gravity color", group = "Gravity")
 gravWidth  = input.int(3, "Gravity line width", minval = 1, maxval = 8, group = "Gravity", display = display.none,
      tooltip = "Deliberately heavier than the strike lines — it is one level, not one of twenty.")
 gravLabOff = input.int(3, "Gravity label offset (bars right)", minval = 0, maxval = 80, group = "Gravity", display = display.none)
+labGapPct  = input.float(0.08, "Level label spacing (% of price)", minval = 0.0, maxval = 1.0, step = 0.01, group = "Style", display = display.none,
+     tooltip = "Level labels (walls, zero gamma, gravity, vanna, AR) closer than this are spread apart so none sit on top of " +
+     "another; labels at the same price merge into one. 0.08% is about 0.53 on QQQ 660. 0 = no spreading.")
 showReach  = input.bool(true, "Mark the reach target", group = "Gravity",
      tooltip = "Nexus's highest-touch-probability level, drawn thin and dashed. This is what the " +
      "gravity arrow points AT: gravity says where the pull is, reach says where it most likely goes.")
@@ -111,6 +114,10 @@ zgCol      = input.color(#B14CFF, "Zero gamma color", group = "GEXBot levels")
 zgColUse   = zgCol == #F5C542 ? #B14CFF : zgCol
 cwCol      = input.color(#26A69A, "Call wall color", group = "GEXBot levels")
 pwCol      = input.color(#EF5350, "Put wall color", group = "GEXBot levels")
+// 7.4.0 (12/31): vanna flip from the recorder's rebuilt 0DTE board (written as VF / VF2).
+vfCol      = input.color(#FF9800, "Vanna flip color", group = "GEXBot levels")
+showVF     = input.bool(true, "Show vanna flip", group = "GEXBot levels",
+     tooltip = "Our rebuilt 0DTE vanna flip (QQQ). Lands on Nexus's ~57% of the time, ~65% counting the lighter second line.")
 keyWidth   = input.int(2, "Wall line width", minval = 1, maxval = 6, group = "GEXBot levels", display = display.none)
 haloPct    = input.float(0.05, "Wall halo (± % of price)", minval = 0.0, maxval = 1.0, step = 0.01, group = "GEXBot levels", display = display.none,
      tooltip = "Shaded band around the call and put walls: 0.05% is about ±0.34 on QQQ 680 and ±14 on NQ 28,000. 0 = no band.")
@@ -261,6 +268,15 @@ styleOf(s) =>
 
 sizeOf(s) =>
     s == "Tiny" ? size.tiny : s == "Small" ? size.small : s == "Normal" ? size.normal : s == "Large" ? size.large : size.huge
+
+szRank(s) =>
+    s == "Tiny" ? 1 : s == "Small" ? 2 : s == "Normal" ? 3 : s == "Large" ? 4 : 5
+
+// A lighter version of a colour (mixed toward white), for the second-tier version of a level:
+// the volume walls, gravity 2, vanna flip 2. Aidan 12/31: "just make it a lighter version of the
+// regular color".
+lighten(color c, float f) =>
+    color.rgb(color.r(c) + (255 - color.r(c)) * f, color.g(c) + (255 - color.g(c)) * f, color.b(c) + (255 - color.b(c)) * f)
 
 // Map the 1-5 numeric size override (driven by the FAB buttons) to a size name.
 numToName(n) =>
@@ -478,6 +494,22 @@ arKeep(string item) =>
 // otherwise every new bar stacks another copy until the object cap is hit.
 var line[]  lns = array.new_line()
 var label[] lbs = array.new_label()
+// Level labels are queued, then laid out together at the end of a redraw so none overlap.
+var float[]  qP = array.new_float()
+var string[] qN = array.new_string()
+var string[] qX = array.new_string()
+var bool[]   qW = array.new_bool()
+var color[]  qB = array.new_color()
+var color[]  qF = array.new_color()
+var string[] qS = array.new_string()
+queueLab(float p, string nm, bool withPrice, string sfx, color bg, color fg, string sz) =>
+    array.push(qP, p)
+    array.push(qN, nm)
+    array.push(qW, withPrice)
+    array.push(qX, sfx)
+    array.push(qB, bg)
+    array.push(qF, fg)
+    array.push(qS, sz)
 var box[]   bxs = array.new_box()
 
 // Draw one bubble (own text + background color) and remember it for cleanup.
@@ -543,6 +575,13 @@ if barstate.islast and (src != lastSrc or bar_index != lastBar or gravData != la
         for i = 0 to array.size(bxs) - 1
             box.delete(array.get(bxs, i))
         array.clear(bxs)
+    array.clear(qP)
+    array.clear(qN)
+    array.clear(qW)
+    array.clear(qX)
+    array.clear(qB)
+    array.clear(qF)
+    array.clear(qS)
 
     ord = drawOrder(colOrder)
 
@@ -753,13 +792,7 @@ if barstate.islast and (src != lastSrc or bar_index != lastBar or gravData != la
                     aLn = line.new(bar_index - 1, pv, bar_index, pv,
                          extend = extend.both, color = color.new(arCol, 45), width = 1, style = line.style_dotted)
                     array.push(lns, aLn)
-                    aLb = label.new(bar_index + gravLabOff, pv, "AR pivot " + str.tostring(pv, format.mintick),
-                         style     = label.style_label_left,
-                         color     = color.new(arCol, 100),
-                         textcolor = color.new(arCol, 25),
-                         size      = sizeOf("Tiny"),
-                         text_font_family = heavyFont ? font.family_monospace : font.family_default)
-                    array.push(lbs, aLb)
+                    queueLab(pv, "AR pivot", true, "", color.new(arCol, 100), color.new(arCol, 25), "Tiny")
                 else if not na(lo) and not na(hi) and not arPivOnly
                     isBand = hi != lo
                     pTxt = isBand ? str.tostring(lo, format.mintick) + "–" + str.tostring(hi, format.mintick) : str.tostring(lo, format.mintick)
@@ -771,14 +804,7 @@ if barstate.islast and (src != lastSrc or bar_index != lastBar or gravData != la
                         aLn = line.new(bar_index - 1, lo, bar_index, lo,
                              extend = extend.both, color = arCol, width = 2, style = line.style_solid)
                         array.push(lns, aLn)
-                    aLb = label.new(bar_index + gravLabOff, isBand ? (lo + hi) / 2 : lo,
-                         "AR " + (str.length(lab) > 0 ? lab + " " : "") + pTxt,
-                         style     = label.style_label_left,
-                         color     = arCol,
-                         textcolor = color.white,
-                         size      = sizeOf("Small"),
-                         text_font_family = heavyFont ? font.family_monospace : font.family_default)
-                    array.push(lbs, aLb)
+                    queueLab(isBand ? (lo + hi) / 2 : lo, "AR " + (str.length(lab) > 0 ? lab + " " : "") + pTxt, false, "", arCol, color.white, "Small")
 
     // ---- GEXBot key levels -----------------------------------------------------
     if showKeys and enabled and str.length(keyData) > 0
@@ -807,32 +833,31 @@ if barstate.islast and (src != lastSrc or bar_index != lastBar or gravData != la
                     dupe  = (kk == "CWV" and not na(cwOi) and math.abs(kv - cwOi) < syminfo.mintick * 2) or
                          (kk == "PWV" and not na(pwOi) and math.abs(kv - pwOi) < syminfo.mintick * 2)
                     isGr  = kk == "GR" or kk == "GR2"
-                    known = kk == "ZG" or kk == "CW" or kk == "PW" or isVol or isGr
-                    if not na(kv) and known and not dupe and (not isVol or showVolW) and (not isGr or showGrav)
+                    isVf  = kk == "VF" or kk == "VF2"
+                    known = kk == "ZG" or kk == "CW" or kk == "PW" or isVol or isGr or isVf
+                    if not na(kv) and known and not dupe and (not isVol or showVolW) and (not isGr or showGrav) and (not isVf or showVF)
                         // GR / GR2 = our rebuilt 0DTE gravity (from the journal's live board, not
                         // GEXBot). GR2 is the runner-up, drawn fainter and thinner.
                         isGr2 = kk == "GR2"
-                        kc   = isGr ? gravCol : kk == "ZG" ? zgColUse : (kk == "CW" or kk == "CWV") ? cwCol : pwCol
-                        kNm  = kk == "ZG" ? "ZERO Γ" : kk == "CW" ? "CALL WALL" : kk == "PW" ? "PUT WALL" : kk == "CWV" ? "call wall (vol)" : kk == "PWV" ? "put wall (vol)" : kk == "GR" ? "GRAVITY" : "gravity 2"
+                        // Second tier = the lighter version of its main level's colour.
+                        minor = isVol or isGr2 or kk == "VF2"
+                        kc0  = isGr ? gravCol : isVf ? vfCol : kk == "ZG" ? zgColUse : (kk == "CW" or kk == "CWV") ? cwCol : pwCol
+                        kc   = minor ? lighten(kc0, 0.5) : kc0
+                        kNm  = kk == "ZG" ? "ZERO Γ" : kk == "CW" ? "CALL WALL" : kk == "PW" ? "PUT WALL" : kk == "CWV" ? "call wall (vol)" : kk == "PWV" ? "put wall (vol)" : kk == "GR" ? "GRAVITY" : kk == "GR2" ? "gravity 2" : kk == "VF" ? "VANNA FLIP" : "vanna flip 2"
                         kLn  = line.new(bar_index - 1, kv, bar_index, kv, extend = extend.both,
-                             color = isVol ? color.new(kc, 35) : isGr2 ? color.new(kc, 55) : kc,
-                             width = isVol or isGr2 ? 1 : kk == "GR" ? gravWidth : keyWidth,
-                             style = isVol or isGr2 ? line.style_dashed : (kk == "ZG" ? line.style_dashed : line.style_solid))
+                             color = kc,
+                             width = minor ? 1 : kk == "GR" ? gravWidth : keyWidth,
+                             style = minor or kk == "ZG" ? line.style_dashed : kk == "VF" ? line.style_dotted : line.style_solid)
                         array.push(lns, kLn)
                         // The halo: a shaded band around the OI walls (and a fainter one
                         // around the volume walls), so price "at the wall" reads at a glance.
-                        if haloPct > 0 and kk != "ZG" and not isGr
+                        if haloPct > 0 and kk != "ZG" and not isGr and not isVf
                             kh = kv * haloPct / 100.0 * (isVol ? 0.6 : 1.0)
                             kBx = box.new(bar_index - 1, kv + kh, bar_index, kv - kh, extend = extend.both,
                                  bgcolor = color.new(kc, isVol ? math.min(98, haloT + 8) : haloT), border_color = color.new(kc, 100))
                             array.push(bxs, kBx)
-                        kLb  = label.new(bar_index + gravLabOff, kv, kNm + " " + str.tostring(kv, format.mintick) + (kk == "ZG" and str.length(kStamp) > 0 ? " · " + kStamp : ""),
-                             style     = label.style_label_left,
-                             color     = isVol or isGr2 ? color.new(kc, 55) : kc,
-                             textcolor = color.white,
-                             size      = sizeOf(isVol or isGr2 ? "Tiny" : "Small"),
-                             text_font_family = heavyFont ? font.family_monospace : font.family_default)
-                        array.push(lbs, kLb)
+                        queueLab(kv, kNm, true, kk == "ZG" and str.length(kStamp) > 0 ? " · " + kStamp : "",
+                             kc, minor ? color.new(color.black, 15) : color.white, minor ? "Tiny" : "Small")
 
     // ---- the gravity level ----------------------------------------------------
     //
@@ -858,13 +883,7 @@ if barstate.islast and (src != lastSrc or bar_index != lastBar or gravData != la
                 rLine = line.new(bar_index - 1, gTgt, bar_index, gTgt,
                      extend = extend.both, color = color.new(gravCol, 45), width = 1, style = line.style_dashed)
                 array.push(lns, rLine)
-                rLab = label.new(bar_index + gravLabOff, gTgt, "→ reach " + str.tostring(gTgt, format.mintick),
-                     style     = label.style_label_left,
-                     color     = color.new(gravCol, 45),
-                     textcolor = color.white,
-                     size      = sizeOf("Tiny"),
-                     text_font_family = heavyFont ? font.family_monospace : font.family_default)
-                array.push(lbs, rLab)
+                queueLab(gTgt, "→ reach", true, "", color.new(gravCol, 45), color.white, "Tiny")
             gLine = line.new(bar_index - 1, gPrice, bar_index, gPrice,
                  extend = extend.both, color = gravCol, width = gravWidth, style = line.style_solid)
             array.push(lns, gLine)
@@ -905,16 +924,79 @@ if barstate.islast and (src != lastSrc or bar_index != lastBar or gravData != la
             // CONFLUENCE) was a second line under the price, which doubled the label's
             // height for a phrase that does not change what you do about the level. The
             // extension still reads it; it just is not worth two lines of chart.
-            gTxt = (str.length(gArrow) > 0 ? gArrow + " " : "") + "GRAVITY " + str.tostring(gPrice, format.mintick) +
-                 (na(gProb) ? "" : " · " + str.tostring(math.round(gProb)) + "%") +
-                 (str.length(gAge) > 0 ? " · " + gAge : "")
-            gLab = label.new(bar_index + gravLabOff, gPrice, gTxt,
+            gSfx = (na(gProb) ? "" : " · " + str.tostring(math.round(gProb)) + "%") + (str.length(gAge) > 0 ? " · " + gAge : "")
+            queueLab(gPrice, (str.length(gArrow) > 0 ? gArrow + " " : "") + "GRAVITY", true, gSfx, gravCol, color.white, effSz)
+
+    // ---- lay the level labels out (7.4.0, 12/31) ---------------------------------
+    // Aidan: "make sure the labels don't overlap. I've got gravity over something at 661".
+    // 1. Labels at the same price (within 2 ticks) merge into one: "PUT WALL · gravity 2 661.00",
+    //    coloured by the bigger of the two.
+    // 2. Labels closer than labGapPct are spread apart, each crowded run centred on its real
+    //    prices. The lines stay on their exact prices; only the tags move.
+    qn = array.size(qP)
+    if qn > 0
+        qIdx = array.sort_indices(qP, order.ascending)
+        float[]  mP = array.new_float()
+        string[] mN = array.new_string()
+        string[] mX = array.new_string()
+        bool[]   mW = array.new_bool()
+        color[]  mB = array.new_color()
+        color[]  mF = array.new_color()
+        string[] mS = array.new_string()
+        for j = 0 to qn - 1
+            k  = array.get(qIdx, j)
+            pk = array.get(qP, k)
+            m  = array.size(mP)
+            if m > 0 and math.abs(pk - array.get(mP, m - 1)) < syminfo.mintick * 2
+                bigger = szRank(array.get(qS, k)) > szRank(array.get(mS, m - 1))
+                array.set(mN, m - 1, bigger ? array.get(qN, k) + " · " + array.get(mN, m - 1) : array.get(mN, m - 1) + " · " + array.get(qN, k))
+                array.set(mX, m - 1, array.get(mX, m - 1) + array.get(qX, k))
+                array.set(mW, m - 1, array.get(mW, m - 1) or array.get(qW, k))
+                if bigger
+                    array.set(mB, m - 1, array.get(qB, k))
+                    array.set(mF, m - 1, array.get(qF, k))
+                    array.set(mS, m - 1, array.get(qS, k))
+            else
+                array.push(mP, pk)
+                array.push(mN, array.get(qN, k))
+                array.push(mX, array.get(qX, k))
+                array.push(mW, array.get(qW, k))
+                array.push(mB, array.get(qB, k))
+                array.push(mF, array.get(qF, k))
+                array.push(mS, array.get(qS, k))
+        n   = array.size(mP)
+        gap = close * labGapPct / 100.0
+        lY  = array.copy(mP)
+        if n > 1 and gap > 0
+            for j = 1 to n - 1
+                if array.get(lY, j) - array.get(lY, j - 1) < gap
+                    array.set(lY, j, array.get(lY, j - 1) + gap)
+            runStart = 0
+            for j = 1 to n
+                dj = j < n ? array.get(lY, math.min(j, n - 1)) - array.get(lY, j - 1) : 0.0
+                if j == n or dj > gap * 1.0001
+                    if j - 1 > runStart
+                        sumP = 0.0
+                        sumY = 0.0
+                        for q = runStart to j - 1
+                            sumP += array.get(mP, q)
+                            sumY += array.get(lY, q)
+                        sh = (sumP - sumY) / (j - runStart)
+                        for q = runStart to j - 1
+                            array.set(lY, q, array.get(lY, q) + sh)
+                    runStart := j
+            for j = 1 to n - 1
+                if array.get(lY, j) - array.get(lY, j - 1) < gap
+                    array.set(lY, j, array.get(lY, j - 1) + gap)
+        for j = 0 to n - 1
+            lTxt = array.get(mN, j) + (array.get(mW, j) ? " " + str.tostring(array.get(mP, j), format.mintick) : "") + array.get(mX, j)
+            lLb  = label.new(bar_index + gravLabOff, array.get(lY, j), lTxt,
                  style     = label.style_label_left,
-                 color     = gravCol,
-                 textcolor = color.white,
-                 size      = sizeOf(effSz),
+                 color     = array.get(mB, j),
+                 textcolor = array.get(mF, j),
+                 size      = sizeOf(array.get(mS, j)),
                  text_font_family = heavyFont ? font.family_monospace : font.family_default)
-            array.push(lbs, gLab)
+            array.push(lbs, lLb)
 
 
 // ---- AR alerts ----------------------------------------------------------------
