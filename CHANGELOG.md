@@ -6,6 +6,47 @@ Newest first.
 
 ---
 
+## v7.4.0.20 — 2026-12-31
+
+# 7.4.0.20: vanna flip, lighter volume walls, no more stacked labels (Pine updated)
+
+- **Vanna flip (QQQ).** An orange dotted VANNA FLIP line, plus a lighter dashed "vanna flip 2" only when there is a second one. It comes from the recorder's rebuilt 0DTE board, the same opt-in feed as gravity ("Draw our rebuilt 0DTE gravity and vanna flip" in Options). Fair warning: it lands on Nexus's vanna flip about 57% of the time (65% counting the second line), well below gravity's 93%.
+- **Second-tier levels are a lighter version of their main colour.** The volume call wall is a light green, the volume put wall a light red, and gravity 2 and vanna flip 2 are light versions of gravity blue and vanna orange, with dark text so they stay readable.
+- **Labels never sit on top of each other.** Labels at the same price merge into one (e.g. "PUT WALL · gravity 2 661.00"). Labels that are close but not equal are spread apart, each crowded group centred on its real prices. The lines stay on their exact prices; only the tags move. The spacing is set in the indicator's Style settings ("Level label spacing", default 0.08% of price).
+- Your chart's script updates itself on your next click of the sync button.
+
+### Recent
+
+**v7.3.0.19** — Auto-sync, optional, off by default
+
+**v7.2.0.19** — Gravity (QQQ, optional, off by default)
+
+**v7.1.2.18** — unless
+
+**v7.1.1.18** — Pine Editor
+
+[Full version history →](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/CHANGELOG.md)
+
+---
+
+## Assets — what clicking each one actually does
+
+**`0-COPY-THIS-pine-script-for-tradingview.pine`** — the indicator that draws the columns.
+**You normally never need this file** — the extension installs and updates this script for you on your first sync. It's here as the fallback for when that can't run, and as the readable copy of what's on your chart. Clicking **downloads a text file and installs nothing**; to paste it in by hand, the "Open the script" link above is easier.
+
+**`1-FIREFOX-SETUP-…​.xpi`** — the Firefox add-on. Same file as the Install button above; clicking it in Firefox installs it. In Chrome it just downloads something useless.
+
+**`2-CHROME-SETUP-…​.zip`** — the Chrome extension as a file, for anyone who can't use the Web Store.
+Clicking **downloads a zip and installs nothing.** Chrome can't install an extension from a file. Unzip it → `chrome://extensions` → turn on **Developer mode** (top right) → **Load unpacked** → select the unzipped **`nexus-tradingview-bridge` folder** (the one with `manifest.json` directly inside — Chrome loads the folder, not the zip). Installed this way it will **not** auto-update.
+
+**`3.0-GUIDE-chrome.txt` · `3.1-GUIDE-firefox.txt` · `3.2-GUIDE-pine.md`** — reading, not installing. The long-form walkthroughs if the steps above aren't enough. Readable in your browser: [Chrome](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/GUIDE-chrome-install.txt) · [Firefox](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/GUIDE-firefox-install.txt) · [Pine](https://github.com/axium-wealth/nexus-tv-bridge/blob/main/GUIDE-pine-indicator-setup.md)
+
+*Ignore "Source code (zip/tar.gz)" — GitHub generates those automatically and they aren't the extension.*
+
+---
+
+> **On version currency:** Firefox and the zip above are always this build. **Chrome's Web Store copy can be up to ~24 hours behind** — Google reviews every submission and locks the listing while one is pending, so Store releases land in batches. If you need today's code on Chrome right now, use the `2-CHROME-SETUP` zip and the manual steps above instead of the Store link.
+
 ## v7.3.0.19 — 2026-12-31
 
 # 7.3.0.19 — GEXBot levels update on their own (market hours)
